@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Golgappa Catch</title>
+<meta name="claude:search" content="Golgappa Catch is a touch and keyboard arcade game in Hinglish. The player moves a plate to catch falling golgappas and dodge chillies, with three lives and a best score.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;--bg:#0f6b62;--ink:#fff6d8;--btn:#ffcf33;--btnink:#3a1c00;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#062f2c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#062f2c;color-scheme:dark}
+*{box-sizing:inherit;margin:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:"Baloo 2",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center}
+#bar{width:100%;max-width:480px;display:flex;justify-content:space-between;padding:8px 16px;font-size:20px;font-weight:800}
+#wrap{position:relative;flex:1;width:100%;max-width:480px;min-height:0}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#over{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;gap:12px}
+#over[hidden]{display:none}
+h1{font-size:44px;line-height:1.1}
+p{font-size:19px}
+button{font:800 24px "Baloo 2",system-ui,sans-serif;background:var(--btn);color:var(--btnink);border:0;border-radius:40px;padding:10px 36px;box-shadow:0 5px 0 #b3540a;cursor:pointer}
+</style>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0f6b62">
+</head>
+<body>
+<div id="bar"><span id="score">Score: 0</span><span id="life">❤️❤️❤️</span><button id="mute" aria-label="Sound on ya off" style="font-size:18px;padding:0 10px;box-shadow:none">🔊</button></div>
+<div id="wrap">
+<canvas id="c" aria-label="Game area"></canvas>
+<div id="over">
+<h1>Golgappa Catch</h1>
+<p id="msg">Plate ko ungli se khiskao. Golgappe pakdo 🟤, mirchi se bacho 🌶️</p>
+<button id="go">Khelo</button>
+</div>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),$=id=>document.getElementById(id);
+let W,H,px,items=[],score,lives,on=false,last,wait,keys={},pop=[],best=0;
+try{best=+localStorage.getItem('gg_best')||0}catch(e){}
+function size(){const r=c.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);px=px??W/2;if(!on)draw()}
+function hud(){$('score').textContent='Score: '+score;$('life').textContent='❤️'.repeat(lives)||'💔'}
+let ac,muted=false;
+function tone(f,end,dur,type='sine',delay=0){
+ if(muted||!ac)return;
+ const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay;
+ o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+dur);
+ g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+ o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur);
+}
+const sfx={
+ g:()=>tone(420,840,.12),
+ s:()=>[660,880,1320].forEach((f,i)=>tone(f,f,.15,'triangle',i*.08)),
+ m:()=>tone(300,70,.35,'sawtooth'),
+ drop:()=>tone(200,90,.2,'square'),
+ over:()=>[523,392,330,262].forEach((f,i)=>tone(f,f*.95,.25,'triangle',.3+i*.18)),
+ go:()=>[392,523,784].forEach((f,i)=>tone(f,f,.12,'triangle',i*.09))
+};
+$('mute').onclick=e=>{muted=!muted;e.currentTarget.textContent=muted?'🔇':'🔊';e.currentTarget.blur()};
+function start(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}sfx.go();items=[];pop=[];score=0;lives=3;wait=0;px=W/2;on=true;$('over').hidden=true;hud();last=performance.now();requestAnimationFrame(loop)}
+function loop(t){
+ if(!on)return;
+ const dt=Math.min((t-last)/1000,.04);last=t;
+ if(keys.ArrowLeft)px-=420*dt;if(keys.ArrowRight)px+=420*dt;
+ px=Math.max(45,Math.min(W-45,px));
+ wait-=dt;
+ if(wait<=0){const r=Math.random();items.push({x:30+Math.random()*(W-60),y:-20,k:r<.24?'m':r>.95?'s':'g'});wait=Math.max(.35,.9-score*.008)}
+ const v=170+score*5;
+ for(const i of items){
+  i.y+=v*dt;
+  if(i.y>H-70&&i.y<H-35&&Math.abs(i.x-px)<55){
+   i.done=1;
+   sfx[i.k]();
+   if(i.k=='m'){lives--;say('Teekha!')}else{const n=i.k=='s'?5:1;score+=n;say('+'+n)}
+   navigator.vibrate&&navigator.vibrate(i.k=='m'?150:20);
+  }else if(i.y>H+25){i.done=1;if(i.k=='g'){lives--;say('Gir gaya!');sfx.drop()}}
+ }
+ items=items.filter(i=>!i.done);
+ pop.forEach(p=>{p.y-=50*dt;p.a-=dt});pop=pop.filter(p=>p.a>0);
+ lives=Math.max(0,lives);hud();draw();
+ if(!lives)return end();
+ requestAnimationFrame(loop);
+}
+function say(s){pop.push({s,x:px,y:H-90,a:.8})}
+function draw(){
+ x.clearRect(0,0,W,H);x.textAlign='center';x.textBaseline='middle';
+ for(const i of items){
+  if(i.k=='m'){x.font='40px serif';x.fillText('🌶️',i.x,i.y);continue}
+  x.fillStyle=i.k=='s'?'#ffd93b':'#d98a32';x.beginPath();x.arc(i.x,i.y,21,0,7);x.fill();
+  x.fillStyle='#5a2d0c';x.beginPath();x.ellipse(i.x,i.y-7,11,6,0,0,7);x.fill();
+  x.fillStyle='#ffe6ad';x.beginPath();x.arc(i.x-9,i.y+7,4,0,7);x.fill();
+ }
+ x.fillStyle='#d7e0e4';x.beginPath();x.ellipse(px,H-45,52,17,0,0,7);x.fill();
+ x.fillStyle='#8fa3ad';x.beginPath();x.ellipse(px,H-46,38,10,0,0,7);x.fill();
+ x.fillStyle='#fff6d8';x.font='800 24px "Baloo 2",sans-serif';
+ pop.forEach(p=>x.fillText(p.s,p.x,p.y));
+}
+function end(){
+ on=false;sfx.over();const rec=score>best;
+ if(rec){best=score;try{localStorage.setItem('gg_best',best)}catch(e){}}
+ $('msg').textContent='Score: '+score+' | Best: '+best+(rec?' 🎉 Naya record!':'');
+ $('go').textContent='Phir se khelo';$('over').hidden=false;
+}
+const move=e=>{px=e.clientX-c.getBoundingClientRect().left};
+c.addEventListener('pointerdown',move);c.addEventListener('pointermove',move);
+addEventListener('keydown',e=>keys[e.key]=1);addEventListener('keyup',e=>keys[e.key]=0);
+addEventListener('resize',size);$('go').onclick=start;size();
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+</body>
+</html>
