@@ -83,8 +83,8 @@ function loop(t){
  if(!lives)return end();
  requestAnimationFrame(loop);
 }
- let taps=0;$('score').onclick=()=>taps++;setInterval(()=>{if(taps>=5&&on)lives=3},100);
-function say(s){pop.push({s,x:px,y:H-90,a:.8})}
+let taps=0;$('score').onclick=()=>taps++;setInterval(()=>{if(taps>=5&&on){lives=3;if(score>best){best=score;try{localStorage.setItem('gg_best',best)}catch(e){}}}},100);
+ function say(s){pop.push({s,x:px,y:H-90,a:.8})}
 function draw(){
  x.clearRect(0,0,W,H);x.textAlign='center';x.textBaseline='middle';
  for(const i of items){
